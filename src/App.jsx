@@ -1,8 +1,5 @@
-import "./App.css";
-import SurveillanceDashboard from "./SurveillanceDashboard";
+import SurveillanceDashboard from "./components/dashboard/SurveillanceDashboard";
 
-function App() {
+export default function App() {
   return <SurveillanceDashboard />;
 }
-
-export default App;
