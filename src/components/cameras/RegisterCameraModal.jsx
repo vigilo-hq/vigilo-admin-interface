@@ -187,11 +187,22 @@ export default function RegisterCameraModal({ open, onClose, onRegister }) {
 
     setIsSubmitting(true);
     try {
+      let resolvedSource = form.source.trim();
+      if (resolvedSource.startsWith("http://") || resolvedSource.startsWith("https://")) {
+        try {
+          const parsedUrl = new URL(resolvedSource);
+          if (parsedUrl.port === "8080" && (!parsedUrl.pathname || parsedUrl.pathname === "/")) {
+            parsedUrl.pathname = "/video";
+            resolvedSource = parsedUrl.toString();
+          }
+        } catch (_) {}
+      }
+
       const payload = {
         id: form.id.trim(),
         cam_id: form.id.trim(),
         name: form.name.trim(),
-        source: form.source.trim(),
+        source: resolvedSource,
         zone: form.zone.trim(),
         coordinates: {
           floor: form.floor,

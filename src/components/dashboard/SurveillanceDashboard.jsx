@@ -44,7 +44,13 @@ export default function SurveillanceDashboard() {
         setOverview(overviewData);
         setServerOnline(true);
       }
-      if (Array.isArray(camerasData)) {
+      if (Array.isArray(camerasData) && camerasData.length > 0) {
+        setCameras(camerasData);
+        setServerOnline(true);
+      } else if (overviewData && Array.isArray(overviewData.cameras)) {
+        setCameras(overviewData.cameras);
+        setServerOnline(true);
+      } else if (Array.isArray(camerasData)) {
         setCameras(camerasData);
         setServerOnline(true);
       }
@@ -192,7 +198,7 @@ export default function SurveillanceDashboard() {
           <StatCard
             icon={Users}
             label="Total pedestrians"
-            value={(overview?.total_pedestrians ?? peopleCount).toLocaleString()}
+            value={(overview?.total_people_detected ?? overview?.total_pedestrians ?? peopleCount).toLocaleString()}
             detail="Live station headcount"
             accent="blue"
           />
@@ -200,15 +206,15 @@ export default function SurveillanceDashboard() {
           <StatCard
             icon={AlertTriangle}
             label="Surge warnings"
-            value={surgeWarnings}
-            detail={surgeWarnings > 0 ? "Immediate chokepoints" : "Normal traffic flow"}
+            value={overview?.active_surge_alerts_count ?? overview?.active_surges ?? surgeWarnings}
+            detail={(overview?.active_surge_alerts_count ?? overview?.active_surges ?? surgeWarnings) > 0 ? "Immediate chokepoints" : "Normal traffic flow"}
             accent="amber"
           />
 
           <StatCard
             icon={MapPin}
             label="Peak checkpoint"
-            value={overview?.peak_chokepoint_zone || peakCamera?.zone || peakCamera?.name || "Normal"}
+            value={overview?.highest_density_zone || overview?.peak_chokepoint_zone || peakCamera?.zone || peakCamera?.name || "Normal"}
             detail={
               peakCamera
                 ? `${peakCamera.people_count ?? peakCamera.people ?? 0} pedestrians`
@@ -220,7 +226,7 @@ export default function SurveillanceDashboard() {
           <StatCard
             icon={Radio}
             label="Public broadcast"
-            value={`${overview?.public_cameras_approved ?? publicCameraCount} Feeds`}
+            value={`${overview?.approved_public_cameras ?? overview?.public_cameras_approved ?? publicCameraCount} Feeds`}
             detail="Synced to Cloud Radar"
             accent="emerald"
           />

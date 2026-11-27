@@ -26,7 +26,9 @@ export default function CameraCard({
 
   const camId = camera.cam_id || camera.id;
   const isSuspended = !camera.active || camera.status === "STANDBY" || camera.is_suspended;
-  const isOnline = camera.status === "ONLINE" || camera.status === "Online" || (camera.active && !hasError);
+  const isOnline = !isSuspended && (camera.camera_connected || camera.status === "ONLINE");
+  const isOffline = !isSuspended && !isOnline && (camera.status === "OFFLINE" || hasError);
+  const statusLabel = isSuspended ? "STANDBY" : isOnline ? "ONLINE" : isOffline ? "OFFLINE" : "CONNECTING";
   const peopleCount = camera.people_count ?? camera.people ?? 0;
   const fps = typeof camera.fps === "number" ? camera.fps.toFixed(1) : "0.0";
   const isCrowd = Boolean(camera.is_crowd || (camera.crowd_probability || 0) > 0.65);
@@ -107,17 +109,21 @@ export default function CameraCard({
               ? "border-[#403728] bg-[#292218] text-amber-300"
               : isOnline
               ? "border-[#304139] bg-[#1c2923] text-[#a5c4b0]"
-              : "border-[#402a2a] bg-[#291a1a] text-rose-300"
+              : isOffline
+              ? "border-[#402a2a] bg-[#291a1a] text-rose-300"
+              : "border-cyan-500/30 bg-cyan-500/10 text-cyan-300"
           }`}>
             <span className={`h-1.5 w-1.5 rounded-full ${
               isSuspended
                 ? "bg-amber-400"
                 : isOnline
                 ? "bg-emerald-400"
-                : "bg-rose-400"
+                : isOffline
+                ? "bg-rose-400"
+                : "bg-cyan-400 animate-pulse"
             }`} />
             <span className="text-[9px] font-medium tracking-wider">
-              {isSuspended ? "STANDBY" : isOnline ? "ONLINE" : "CONNECTING"}
+              {statusLabel}
             </span>
           </div>
 

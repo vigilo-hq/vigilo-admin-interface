@@ -20,7 +20,7 @@ export const api = {
     const res = await fetch(`${API_BASE}/api/cameras`);
     if (!res.ok) throw new Error(`Failed to fetch cameras: ${res.statusText}`);
     const data = await res.json();
-    return data.cameras || [];
+    return Array.isArray(data) ? data : (data.cameras || []);
   },
 
   /**
