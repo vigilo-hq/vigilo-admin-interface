@@ -7,6 +7,15 @@ export const api = {
   /**
    * Fetches station-wide aggregated telemetry.
    */
+  /**
+   * Fetches comprehensive system diagnostics, host runtime telemetry, and real-time Geo Server sync payloads.
+   */
+  async getDiagnostics() {
+    const res = await fetch(`${API_BASE}/api/diagnostics`);
+    if (!res.ok) throw new Error(`Failed to fetch diagnostics: ${res.statusText}`);
+    return res.json();
+  },
+
   async getOverview() {
     const res = await fetch(`${API_BASE}/api/overview`);
     if (!res.ok) throw new Error(`Failed to fetch overview: ${res.statusText}`);

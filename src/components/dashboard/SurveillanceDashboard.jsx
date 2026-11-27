@@ -14,6 +14,7 @@ import StatCard from "./StatCard";
 import CameraCard from "./CameraCard";
 import CameraLayoutControls from "./CameraLayoutControls";
 import RegisterCameraModal from "../cameras/RegisterCameraModal";
+import ServerTelemetryDashboard from "./ServerTelemetryDashboard";
 import { api } from "../../services/api";
 
 export default function SurveillanceDashboard() {
@@ -21,7 +22,7 @@ export default function SurveillanceDashboard() {
   const [overview, setOverview] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [activePage, setActivePage] = useState("overview");
+  const [activePage, setActivePage] = useState("surveillance");
   const [cameraLayout, setCameraLayout] = useState("2");
   const [serverOnline, setServerOnline] = useState(true);
 
@@ -108,10 +109,14 @@ export default function SurveillanceDashboard() {
 
   const navigateTo = (section) => {
     setActivePage(section);
-    document.getElementById(section)?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
+    if (section !== "telemetry") {
+      document.getElementById(section)?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   // Metrics calculation with fallback
@@ -156,6 +161,10 @@ export default function SurveillanceDashboard() {
       />
 
       <main className="mx-auto max-w-[1600px] px-4 pb-10 pt-6 sm:px-6 lg:px-9">
+        {activePage === "telemetry" ? (
+          <ServerTelemetryDashboard onBackToGrid={() => navigateTo("surveillance")} />
+        ) : (
+          <>
         {/* HEADING & CONNECTION STATUS */}
         <section
           id="overview"
@@ -295,6 +304,9 @@ export default function SurveillanceDashboard() {
             </div>
           )}
         </section>
+
+          </>
+        )}
 
         {/* FOOTER */}
         <footer className="mt-8 flex items-center justify-between border-t border-[#273039] pt-4">

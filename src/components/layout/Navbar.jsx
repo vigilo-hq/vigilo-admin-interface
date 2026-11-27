@@ -15,8 +15,8 @@ export default function Navbar({
     refreshing = false,
 }) {
     const navItems = [
-        { label: "Overview", id: "overview", icon: LayoutDashboard },
-        { label: "Camera feeds", id: "cameras", icon: Camera },
+        { label: "Surveillance Grid", id: "surveillance", icon: LayoutDashboard },
+        { label: "Server & Cloud Telemetry", id: "telemetry", icon: Activity },
     ];
 
     return (
@@ -42,7 +42,7 @@ export default function Navbar({
                 <nav className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 md:flex">
                     {navItems.map((item) => {
                         const Icon = item.icon;
-                        const isActive = activePage === item.id;
+                        const isActive = item.id === "surveillance" ? (activePage === "surveillance" || activePage === "overview" || activePage === "cameras") : activePage === item.id;
 
                         return (
                             <button
