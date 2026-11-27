@@ -10,6 +10,7 @@ import {
   Trash2,
   RefreshCw,
   AlertTriangle,
+  MapPin,
 } from "lucide-react";
 import { api } from "../../services/api";
 
@@ -315,9 +316,23 @@ export default function CameraCard({
 
       {/* CARD FOOTER */}
       <div className="flex items-center justify-between px-3.5 pb-3 text-[10px] text-slate-400">
-        <span className="truncate max-w-[200px]">
-          {camera.coordinates?.floor || camera.floor || "Station Concourse"}
-        </span>
+        <div className="flex items-center gap-2 truncate max-w-[270px]">
+          <span className="truncate">
+            {camera.coordinates?.floor || camera.floor || "Station Concourse"}
+          </span>
+          {camera.lat != null && camera.lon != null && (
+            <a
+              href={`https://www.google.com/maps?q=${camera.lat},${camera.lon}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 rounded bg-[#202730] px-1.5 py-0.5 font-mono text-[9px] text-cyan-300 transition hover:bg-[#2a3440] hover:text-cyan-200"
+              title="Open Coordinates on Map"
+            >
+              <MapPin size={9} className="text-cyan-400 shrink-0" />
+              <span>{Number(camera.lat).toFixed(4)}, {Number(camera.lon).toFixed(4)}</span>
+            </a>
+          )}
+        </div>
         <span className="font-mono text-slate-400">
           {camera.resolution || "1280×720"}
         </span>

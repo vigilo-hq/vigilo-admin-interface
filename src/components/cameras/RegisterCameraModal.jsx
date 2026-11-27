@@ -7,6 +7,7 @@ import {
   LoaderCircle,
   Plus,
   AlertCircle,
+  MapPin,
 } from "lucide-react";
 import { api } from "../../services/api";
 
@@ -19,6 +20,8 @@ const presets = [
     source: "0",
     host: "localhost",
     port: "8000",
+    lat: "22.5726",
+    lon: "88.3639",
   },
   {
     label: "IP Phone Stream",
@@ -28,6 +31,8 @@ const presets = [
     source: "http://192.168.29.193:8080/video",
     host: "192.168.29.193",
     port: "8080",
+    lat: "22.5675",
+    lon: "88.3705",
   },
   {
     label: "Concourse RTSP",
@@ -37,6 +42,8 @@ const presets = [
     source: "rtsp://192.168.1.100:554/live",
     host: "192.168.1.100",
     port: "554",
+    lat: "22.5690",
+    lon: "88.3680",
   },
   {
     label: "Platform 1 CCTV",
@@ -46,6 +53,8 @@ const presets = [
     source: "rtsp://192.168.1.101:554/live",
     host: "192.168.1.101",
     port: "554",
+    lat: "22.5700",
+    lon: "88.3695",
   },
 ];
 
@@ -55,6 +64,8 @@ const emptyForm = {
   source: "",
   zone: "",
   floor: "Level 1 - Concourse",
+  lat: "",
+  lon: "",
   x: "150",
   y: "300",
   startStreaming: true,
@@ -83,6 +94,7 @@ export default function RegisterCameraModal({ open, onClose, onRegister }) {
   const [pingState, setPingState] = useState("idle"); // idle | testing | success | error
   const [pingMessage, setPingMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDetectingLocation, setIsDetectingLocation] = useState(false);
   const [errors, setErrors] = useState({});
 
   useEffect(() => {
@@ -125,7 +137,29 @@ export default function RegisterCameraModal({ open, onClose, onRegister }) {
       source: preset.source || prev.source,
       host: preset.host || prev.host,
       port: preset.port || prev.port,
+      lat: preset.lat || prev.lat,
+      lon: preset.lon || prev.lon,
     }));
+  };
+
+  const handleDetectLocation = () => {
+    if (!navigator.geolocation) {
+      alert("Geolocation is not supported by your browser");
+      return;
+    }
+    setIsDetectingLocation(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setIsDetectingLocation(false);
+        updateField("lat", pos.coords.latitude.toFixed(6));
+        updateField("lon", pos.coords.longitude.toFixed(6));
+      },
+      (err) => {
+        setIsDetectingLocation(false);
+        alert(`GPS detection error: ${err.message}`);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
   };
 
   const validate = () => {
@@ -134,6 +168,12 @@ export default function RegisterCameraModal({ open, onClose, onRegister }) {
     if (!form.name.trim()) nextErrors.name = "Display name is required";
     if (!form.source.trim()) nextErrors.source = "Stream source (RTSP, HTTP URL, or Index) is required";
     if (!form.zone.trim()) nextErrors.zone = "Zone / Facility is required";
+    if (form.lat.trim() && isNaN(Number(form.lat))) {
+      nextErrors.lat = "Latitude must be a valid number";
+    }
+    if (form.lon.trim() && isNaN(Number(form.lon))) {
+      nextErrors.lon = "Longitude must be a valid number";
+    }
 
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
@@ -198,16 +238,23 @@ export default function RegisterCameraModal({ open, onClose, onRegister }) {
         } catch (_) {}
       }
 
+      const parsedLat = form.lat.trim() !== "" ? parseFloat(form.lat) : null;
+      const parsedLon = form.lon.trim() !== "" ? parseFloat(form.lon) : null;
+
       const payload = {
         id: form.id.trim(),
         cam_id: form.id.trim(),
         name: form.name.trim(),
         source: resolvedSource,
         zone: form.zone.trim(),
+        lat: parsedLat,
+        lon: parsedLon,
         coordinates: {
           floor: form.floor,
           x: Number(form.x) || 0,
           y: Number(form.y) || 0,
+          latitude: parsedLat,
+          longitude: parsedLon,
         },
         active: Boolean(form.startStreaming),
         approved_for_public: Boolean(form.publicVisibility),
@@ -375,6 +422,60 @@ export default function RegisterCameraModal({ open, onClose, onRegister }) {
                   <option value="Underground - Subway Link">Underground - Subway Link</option>
                 </select>
               </Field>
+            </section>
+
+            {/* GEOGRAPHIC COORDINATES (GPS LOCATION) */}
+            <section className="space-y-2.5 rounded-xl border border-white/[0.06] bg-[#151b21] p-3.5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <MapPin size={13} className="text-cyan-400" />
+                    <span className="text-[10px] font-medium uppercase tracking-[0.09em] text-slate-300">
+                      Geographic Location (GPS Coordinates)
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[10px] text-slate-500">
+                    Used for nearest-camera routing and Geo Server station mapping
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleDetectLocation}
+                  disabled={isDetectingLocation}
+                  className="flex h-7 items-center gap-1.5 rounded-lg border border-[#3b454e] bg-[#222a31] px-2.5 text-[11px] text-cyan-300 transition hover:bg-[#2d3740] disabled:opacity-60 cursor-pointer"
+                  title="Detect coordinates using browser geolocation"
+                >
+                  {isDetectingLocation ? (
+                    <LoaderCircle size={12} className="animate-spin text-cyan-400" />
+                  ) : (
+                    <MapPin size={12} className="text-cyan-400" />
+                  )}
+                  <span>{isDetectingLocation ? "Locating..." : "Auto-Detect GPS"}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-0.5">
+                <Field label="Latitude (Decimal Degrees)">
+                  <input
+                    className={inputClass}
+                    placeholder="e.g. 22.5675"
+                    value={form.lat}
+                    onChange={(e) => updateField("lat", e.target.value)}
+                  />
+                  {errors.lat && <p className="mt-1 text-[10px] text-rose-400">{errors.lat}</p>}
+                </Field>
+
+                <Field label="Longitude (Decimal Degrees)">
+                  <input
+                    className={inputClass}
+                    placeholder="e.g. 88.3705"
+                    value={form.lon}
+                    onChange={(e) => updateField("lon", e.target.value)}
+                  />
+                  {errors.lon && <p className="mt-1 text-[10px] text-rose-400">{errors.lon}</p>}
+                </Field>
+              </div>
             </section>
 
             {/* SETTINGS CHECKBOXES */}
