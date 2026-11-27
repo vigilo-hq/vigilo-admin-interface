@@ -1,104 +1,320 @@
+import { useState } from "react";
+import {
+  Camera,
+  Expand,
+  Users,
+  Power,
+  Flame,
+  Boxes,
+  Radio,
+  Trash2,
+  RefreshCw,
+  AlertTriangle,
+} from "lucide-react";
+import { api } from "../../services/api";
 
-import { Camera, Expand, Users, Video } from "lucide-react";
+export default function CameraCard({
+  camera,
+  onTogglePower,
+  onTogglePublic,
+  onToggleOptions,
+  onDelete,
+}) {
+  const [streamKey, setStreamKey] = useState(0);
+  const [hasError, setHasError] = useState(false);
+  const [isTogglingPower, setIsTogglingPower] = useState(false);
 
-export default function CameraCard({ camera }) {
+  const camId = camera.cam_id || camera.id;
+  const isSuspended = !camera.active || camera.status === "STANDBY" || camera.is_suspended;
+  const isOnline = camera.status === "ONLINE" || camera.status === "Online" || (camera.active && !hasError);
+  const peopleCount = camera.people_count ?? camera.people ?? 0;
+  const fps = typeof camera.fps === "number" ? camera.fps.toFixed(1) : "0.0";
+  const isCrowd = Boolean(camera.is_crowd || (camera.crowd_probability || 0) > 0.65);
+  const heatmapOn = camera.heatmap_enabled ?? camera.heatmap ?? camera.show_heatmap ?? true;
+  const clustersOn = camera.clusters_enabled ?? camera.convexHulls ?? camera.show_clusters ?? true;
+  const publicOn = camera.approved_for_public ?? camera.is_public ?? camera.publicVisibility ?? false;
+
+  const handleRefreshStream = (e) => {
+    e?.stopPropagation();
+    setHasError(false);
+    setStreamKey((k) => k + 1);
+  };
+
+  const handlePowerClick = async (e) => {
+    e?.stopPropagation();
+    if (isTogglingPower) return;
+    setIsTogglingPower(true);
+    try {
+      if (onTogglePower) {
+        await onTogglePower(camId);
+      }
+      setHasError(false);
+      setStreamKey((k) => k + 1);
+    } finally {
+      setIsTogglingPower(false);
+    }
+  };
+
+  const handlePublicClick = (e) => {
+    e?.stopPropagation();
+    onTogglePublic?.(camId, !publicOn);
+  };
+
+  const handleHeatmapClick = (e) => {
+    e?.stopPropagation();
+    onToggleOptions?.(camId, { heatmap: !heatmapOn });
+  };
+
+  const handleClustersClick = (e) => {
+    e?.stopPropagation();
+    onToggleOptions?.(camId, { clusters: !clustersOn });
+  };
+
+  const handleDeleteClick = (e) => {
+    e?.stopPropagation();
+    if (window.confirm(`Are you sure you want to deregister camera "${camera.name || camId}"?`)) {
+      onDelete?.(camId);
+    }
+  };
+
+  const streamSrc = api.getStreamUrl(camId, streamKey);
+
   return (
-    <article className="camera-card group overflow-hidden rounded-xl border border-[#29333b] bg-[#181f25] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#42514f]">
-    {/* CARD HEADER */}
-      <div className="flex items-center justify-between gap-3 p-4">
+    <article className="camera-card group overflow-hidden rounded-xl border border-[#29333b] bg-[#181f25] shadow-lg transition-all duration-300 hover:-translate-y-0.5 hover:border-[#42514f]">
+      {/* CARD HEADER */}
+      <div className="flex items-center justify-between gap-3 p-3.5 sm:p-4">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#263330] text-[#a4c8bc]">
+          <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+            isSuspended ? "bg-[#25282e] text-slate-500" : "bg-[#263330] text-[#a4c8bc]"
+          }`}>
             <Camera size={15} />
           </div>
 
           <div className="min-w-0">
-            <h3 className="truncate text-[12px] font-medium text-slate-200">
-              {camera.name}
+            <h3 className="truncate text-[13px] font-semibold text-slate-100">
+              {camera.name || camId}
             </h3>
-            <p className="mt-1 truncate text-[10px] text-slate-500">
-              {camera.id} · {camera.location}
+            <p className="mt-0.5 truncate text-[10px] text-slate-400">
+              {camId} · {camera.zone || camera.location || "Station CCTV"}
             </p>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#304139] bg-[#1c2923] px-2.5 py-1">
-          <span className={`h-1.5 w-1.5 rounded-full ${
-            camera.status === "Online" ? "bg-emerald-400" :
-            camera.status === "Connecting" ? "bg-amber-400 animate-pulse" :
-            "bg-slate-500"
-          }`} />
-          <span className="text-[9px] text-[#a5c4b0]">{camera.status}</span>
+        <div className="flex shrink-0 items-center gap-2">
+          {/* Status Badge */}
+          <div className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 ${
+            isSuspended
+              ? "border-[#403728] bg-[#292218] text-amber-300"
+              : isOnline
+              ? "border-[#304139] bg-[#1c2923] text-[#a5c4b0]"
+              : "border-[#402a2a] bg-[#291a1a] text-rose-300"
+          }`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${
+              isSuspended
+                ? "bg-amber-400"
+                : isOnline
+                ? "bg-emerald-400"
+                : "bg-rose-400"
+            }`} />
+            <span className="text-[9px] font-medium tracking-wider">
+              {isSuspended ? "STANDBY" : isOnline ? "ONLINE" : "CONNECTING"}
+            </span>
+          </div>
+
+          {/* Delete Camera button */}
+          <button
+            type="button"
+            onClick={handleDeleteClick}
+            className="flex h-7 w-7 items-center justify-center rounded-lg border border-transparent text-slate-500 transition hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-400"
+            title="Deregister camera"
+          >
+            <Trash2 size={13} />
+          </button>
         </div>
       </div>
 
-      {/* PREVIEW */}
-      <div className="camera-preview relative mx-3 overflow-hidden rounded-lg border border-[#303940]">
-        <div className="relative aspect-video overflow-hidden bg-[#202a2d]">
-          <div className="absolute inset-0 bg-gradient-to-br from-[#334443] via-[#242e31] to-[#141c21]" />
+      {/* LIVE MJPEG STREAM PREVIEW */}
+      <div className="camera-preview relative mx-3 overflow-hidden rounded-lg border border-[#303940] bg-black">
+        <div className="relative aspect-video overflow-hidden bg-[#101418] flex items-center justify-center">
+          {/* Live MJPEG Feed */}
+          {!isSuspended && !hasError && (
+            <img
+              key={streamKey}
+              src={streamSrc}
+              alt={camera.name}
+              className="h-full w-full object-contain transition-opacity duration-300"
+              onError={() => setHasError(true)}
+              onLoad={() => setHasError(false)}
+            />
+          )}
 
-          <div className="camera-grid absolute inset-0 opacity-[0.07]" />
-
-          {/* Decorative ambient light */}
-          <div className="absolute -left-16 top-1/2 h-44 w-44 -translate-y-1/2 rounded-full bg-[#71978d]/10 blur-3xl transition duration-700 group-hover:scale-125" />
-
-          {/* Scan effect */}
-          <div className="camera-scan absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#8bc6b6]/50 to-transparent opacity-0" />
-
-          {/* Live badge */}
-          <div className="absolute left-3 top-3 z-10 flex items-center gap-1.5 rounded bg-[#11191c]/80 px-2 py-1 backdrop-blur-sm">
-            <span className={`h-1.5 w-1.5 rounded-full ${
-              camera.status === "Online" ? "bg-emerald-400" : "bg-amber-400"
-            }`} />
-            <span className="text-[9px] text-slate-300">
-              {camera.status === "Online" ? "LIVE" : camera.status.toUpperCase()}
-            </span>
-          </div>
-
-          {/* Expand button */}
-          <button
-            className="absolute right-3 top-3 z-10 flex h-7 w-7 items-center justify-center rounded-md bg-[#11191c]/70 text-slate-400 opacity-0 backdrop-blur transition hover:bg-[#11191c] hover:text-white group-hover:opacity-100"
-            title="Expand camera"
-            onClick={(event) => {
-              const container = event.currentTarget.closest(".camera-preview");
-              if (container?.requestFullscreen) container.requestFullscreen();
-            }}
-          >
-            <Expand size={13} />
-          </button>
-
-          {/* Preview placeholder */}
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.025] text-slate-500 transition duration-300 group-hover:scale-105 group-hover:text-slate-300">
-              <Video size={20} strokeWidth={1.4} />
+          {/* Standby State Overlay */}
+          {isSuspended && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-black/75 backdrop-blur-sm z-10">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 mb-2">
+                <Power size={18} />
+              </div>
+              <p className="text-xs font-medium text-slate-200">Camera on Standby</p>
+              <p className="text-[10px] text-slate-400 mt-0.5">Sensor paused in 0% compute mode</p>
+              <button
+                type="button"
+                onClick={handlePowerClick}
+                disabled={isTogglingPower}
+                className="mt-3 flex items-center gap-1.5 rounded-lg bg-emerald-600/20 border border-emerald-500/30 px-3 py-1.5 text-[11px] font-medium text-emerald-300 transition hover:bg-emerald-600/30 cursor-pointer"
+              >
+                <Power size={12} />
+                {isTogglingPower ? "Resuming..." : "Turn On Camera"}
+              </button>
             </div>
-            <p className="mt-2 text-[9px] tracking-[0.12em] text-slate-500">
-              CAMERA PREVIEW
-            </p>
-            <p className="mt-1 text-[9px] text-slate-600">
-              {camera.source
-                ? "Stream source configured"
-                : "No stream connected"}
-            </p>
+          )}
+
+          {/* Error / Connecting State Overlay (when active but video not received yet) */}
+          {!isSuspended && hasError && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-black/80 z-10">
+              <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-600 border-t-cyan-400 mb-2" />
+              <p className="text-xs font-medium text-slate-300">Connecting to Stream...</p>
+              <p className="text-[10px] text-slate-500 mt-0.5">Waiting for live video feed from sensor</p>
+              <button
+                type="button"
+                onClick={handleRefreshStream}
+                className="mt-3 flex items-center gap-1 rounded bg-[#26353d] px-2.5 py-1 text-[10px] text-slate-300 hover:bg-[#324550]"
+              >
+                <RefreshCw size={11} /> Retry Stream
+              </button>
+            </div>
+          )}
+
+          {/* Live Overlay: Top-Left Badge */}
+          <div className="absolute left-2.5 top-2.5 z-20 flex items-center gap-1.5 select-none pointer-events-none">
+            <div className="flex items-center gap-1.5 rounded bg-black/60 border border-white/10 px-2 py-0.5 backdrop-blur-md">
+              <span className={`h-1.5 w-1.5 rounded-full ${isSuspended ? "bg-amber-400" : "bg-emerald-400 animate-pulse"}`} />
+              <span className="text-[9px] font-medium text-slate-200">
+                {isSuspended ? "PAUSED" : "LIVE"}
+              </span>
+              {!isSuspended && (
+                <>
+                  <span className="text-white/20">•</span>
+                  <span className="font-mono text-[9px] text-slate-300">{fps} FPS</span>
+                </>
+              )}
+            </div>
           </div>
 
-          {/* People overlay */}
-          <div className="absolute bottom-3 left-3 z-10 flex items-center gap-1.5 rounded bg-[#11191c]/75 px-2 py-1 backdrop-blur">
-            <Users size={11} className="text-slate-400" />
-            <span className="text-[9px] text-slate-300">
-              {camera.people} people
-            </span>
+          {/* Live Overlay: Top-Right Expand & Reload */}
+          <div className="absolute right-2.5 top-2.5 z-20 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={handleRefreshStream}
+              className="flex h-6 w-6 items-center justify-center rounded bg-black/60 border border-white/10 text-slate-300 opacity-80 backdrop-blur transition hover:opacity-100 hover:bg-black/90"
+              title="Refresh stream"
+            >
+              <RefreshCw size={11} />
+            </button>
+            <button
+              type="button"
+              className="flex h-6 w-6 items-center justify-center rounded bg-black/60 border border-white/10 text-slate-300 opacity-80 backdrop-blur transition hover:opacity-100 hover:bg-black/90"
+              title="Expand camera (Fullscreen)"
+              onClick={(e) => {
+                const container = e.currentTarget.closest(".camera-preview");
+                if (container?.requestFullscreen) container.requestFullscreen();
+              }}
+            >
+              <Expand size={11} />
+            </button>
           </div>
+
+          {/* Live Overlay: Bottom-Left Headcount */}
+          <div className="absolute bottom-2.5 left-2.5 z-20 flex items-center gap-2 select-none pointer-events-none">
+            <div className="flex items-center gap-1.5 rounded bg-black/60 border border-white/10 px-2 py-0.5 backdrop-blur-md">
+              <Users size={11} className="text-cyan-400" />
+              <span className="text-[10px] font-medium text-slate-200">
+                {peopleCount} <span className="text-[9px] text-slate-400">pedestrians</span>
+              </span>
+            </div>
+          </div>
+
+          {/* Live Overlay: Bottom-Right Surge Warning */}
+          {isCrowd && !isSuspended && (
+            <div className="absolute bottom-2.5 right-2.5 z-20 flex items-center gap-1 rounded bg-rose-950/80 border border-rose-500/40 px-2 py-0.5 backdrop-blur-md text-rose-300 text-[9px] font-semibold animate-pulse select-none pointer-events-none">
+              <AlertTriangle size={11} className="text-rose-400" />
+              <span>CROWD SURGE</span>
+            </div>
+          )}
         </div>
+      </div>
+
+      {/* QUICK IN-CARD CONTROLS TOOLBAR */}
+      <div className="mx-3 my-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-white/[0.06] pt-2 text-[10px]">
+        {/* Power Toggle */}
+        <button
+          type="button"
+          onClick={handlePowerClick}
+          disabled={isTogglingPower}
+          className={`flex items-center gap-1 rounded px-2 py-1 transition cursor-pointer ${
+            isSuspended
+              ? "bg-amber-500/10 text-amber-300 border border-amber-500/20 hover:bg-amber-500/20"
+              : "bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 hover:bg-emerald-500/20"
+          }`}
+          title="Toggle camera active / standby"
+        >
+          <Power size={11} />
+          <span>{isSuspended ? "Resume" : "Standby"}</span>
+        </button>
+
+        {/* Heatmap Toggle */}
+        <button
+          type="button"
+          onClick={handleHeatmapClick}
+          className={`flex items-center gap-1 rounded px-2 py-1 transition cursor-pointer border ${
+            heatmapOn
+              ? "bg-cyan-500/15 border-cyan-500/30 text-cyan-200"
+              : "bg-white/[0.03] border-white/10 text-slate-400 hover:text-white"
+          }`}
+          title="Toggle ground thermal density heatmap"
+        >
+          <Flame size={11} />
+          <span>Heat: {heatmapOn ? "ON" : "OFF"}</span>
+        </button>
+
+        {/* Spatial Clusters Toggle */}
+        <button
+          type="button"
+          onClick={handleClustersClick}
+          className={`flex items-center gap-1 rounded px-2 py-1 transition cursor-pointer border ${
+            clustersOn
+              ? "bg-violet-500/15 border-violet-500/30 text-violet-200"
+              : "bg-white/[0.03] border-white/10 text-slate-400 hover:text-white"
+          }`}
+          title="Toggle density cluster polygons & gatherings"
+        >
+          <Boxes size={11} />
+          <span>Hulls: {clustersOn ? "ON" : "OFF"}</span>
+        </button>
+
+        {/* Public Station Broadcast Approval */}
+        <button
+          type="button"
+          onClick={handlePublicClick}
+          className={`flex items-center gap-1 rounded px-2 py-1 transition cursor-pointer border ${
+            publicOn
+              ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-200"
+              : "bg-white/[0.03] border-white/10 text-slate-400 hover:text-white"
+          }`}
+          title="Approval for public station radar broadcast"
+        >
+          <Radio size={11} />
+          <span>Public: {publicOn ? "YES" : "NO"}</span>
+        </button>
       </div>
 
       {/* CARD FOOTER */}
-      <div className="flex items-center justify-between px-4 py-3">
-        <p className="text-[10px] text-slate-500">
-          {camera.floor || "Station monitoring"}
-        </p>
-        <p className="text-[10px] text-slate-400">
-          {camera.startStreaming ? "Stream enabled" : "Stream disabled"}
-        </p>
+      <div className="flex items-center justify-between px-3.5 pb-3 text-[10px] text-slate-400">
+        <span className="truncate max-w-[200px]">
+          {camera.coordinates?.floor || camera.floor || "Station Concourse"}
+        </span>
+        <span className="font-mono text-slate-400">
+          {camera.resolution || "1280×720"}
+        </span>
       </div>
     </article>
   );
